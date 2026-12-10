@@ -47,30 +47,34 @@ jobs:
           GEMINI_MODEL: "gemini-3.5-flash-lite"
           GEMINI_THINKING_LEVEL: "MEDIUM"
           FAIL_ON_VULN: "false"
-          run: |
-            mkdir -p "${{ github.workspace }}/.agentic-sast-out"
-            chmod 777 "${{ github.workspace }}/.agentic-sast-out"
+        run: |
+          OUT_DIR="${{ github.workspace }}/.agentic-sast-out"
+          mkdir -p "$OUT_DIR"
+          chmod 777 "$OUT_DIR"
 
-            DOCKER_ARGS=(
-              -v "${{ github.workspace }}:/workspace:ro"
-              -v "${{ github.workspace }}/.agentic-sast-out:/out"
-              -e GITHUB_TOKEN
-              -e GITHUB_API_URL
-              -e PR_NUMBER
-              -e GITHUB_REPOSITORY
-              -e BASE_SHA
-              -e HEAD_SHA
-              -e GNN_THRESHOLD
-              -e SLICE_MODE
-              -e SLICE_NODE_THRESHOLD
-              -e MAX_LLM_FINDINGS
-              -e GEMINI_MODEL
-              -e GEMINI_THINKING_LEVEL
-              -e FAIL_ON_VULN
-              -e REPO_PATH=/workspace
-            )
+          DOCKER_ARGS=(
+            -v "${{ github.workspace }}:/workspace:ro"
+            -v "${OUT_DIR}:/out"
+            -e GITHUB_TOKEN
+            -e GITHUB_API_URL
+            -e GEMINI_API_KEY
+            -e PR_NUMBER
+            -e GITHUB_REPOSITORY
+            -e BASE_SHA
+            -e HEAD_SHA
+            -e GNN_THRESHOLD
+            -e SLICE_MODE
+            -e SLICE_NODE_THRESHOLD
+            -e MAX_LLM_FINDINGS
+            -e GEMINI_MODEL
+            -e GEMINI_THINKING_LEVEL
+            -e FAIL_ON_VULN
+            -e REPO_PATH=/workspace
+          )
 
-            docker run --rm "${DOCKER_ARGS[@]}" ghcr.io/negativez3r0/agentic-sast:latest --sarif-out /out/results.sarif
+          docker run --rm "${DOCKER_ARGS[@]}" \
+            ghcr.io/negativez3r0/agentic-sast:latest \
+            --sarif-out /out/results.sarif
 
       - name: Upload SARIF to GitHub Code Scanning
         if: always() && hashFiles('.agentic-sast-out/results.sarif') != ''
