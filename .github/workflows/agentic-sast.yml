@@ -52,7 +52,6 @@ jobs:
           chmod 777 "${{ github.workspace }}/.agentic-sast-out"
 
           docker run --rm \
-            --network gitea-net
             -v "${{ github.workspace }}:/workspace:ro" \
             -v "${{ github.workspace }}/.agentic-sast-out:/out" \
             -e GITHUB_TOKEN \
