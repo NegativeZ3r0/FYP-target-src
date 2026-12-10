@@ -72,7 +72,7 @@ jobs:
             -e REPO_PATH=/workspace
           )
 
-          docker run --rm"${DOCKER_ARGS[@]}" \
+          docker run --rm "${DOCKER_ARGS[@]}" \
             ghcr.io/negativez3r0/agentic-sast:latest \
             --sarif-out /out/results.sarif
 
