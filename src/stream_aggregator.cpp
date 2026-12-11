@@ -81,7 +81,7 @@ int StreamAggregator::flushWindowReport(std::string &report_out, size_t max_byte
 
     std::ostringstream oss;
     oss << std::fixed << std::setprecision(2);
-    oss << "window_keys=" << window_.size() << "\n";
+    oss << "window_keys=" << window_.size() << " last_flush_ms=" << last_flush_ms_ << "\n";
 
     for (auto &kv : window_) {
         WindowStats &ws = kv.second;

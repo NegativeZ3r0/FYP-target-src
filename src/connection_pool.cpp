@@ -35,7 +35,8 @@ int ConnectionPool::rebalanceEndpoints(double max_error_threshold) {
         } else {
             ep->healthy = true;
             double lat = std::max(1.0, ep->ewma_latency_ms);
-            uint32_t computed = static_cast<uint32_t>(1000.0 / lat);
+            double penalty = 1.0 - std::min(0.95, ep->error_rate);
+            uint32_t computed = static_cast<uint32_t>((1000.0 / lat) * penalty);
             ep->weight = std::max(1u, std::min(computed, 100u));
             active_count++;
         }
