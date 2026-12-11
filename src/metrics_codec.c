@@ -34,11 +34,18 @@ int sp_metrics_encode_histogram(uint32_t metric_id, const uint64_t *buckets, siz
     write_be32(out_buf, metric_id);
     write_be32(out_buf + 4, (uint32_t)bucket_count);
 
+    uint64_t total_samples = 0;
     size_t pos = 8u;
     for (size_t i = 0; i < bucket_count; ++i) {
+        if (UINT64_MAX - total_samples >= buckets[i]) {
+            total_samples += buckets[i];
+        } else {
+            total_samples = UINT64_MAX;
+        }
         write_be64(out_buf + pos, buckets[i]);
         pos += 8u;
     }
+    (void)total_samples;
 
     uint32_t csum = sp_compute_fnv1a(out_buf, pos);
     write_be32(out_buf + pos, csum);
