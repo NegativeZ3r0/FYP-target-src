@@ -2,8 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iomanip>
-#include <sstream>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 namespace streamproto {
 
@@ -75,35 +76,47 @@ int StreamAggregator::ingestTelemetryBatch(const std::vector<TelemetrySample> &b
 }
 
 int StreamAggregator::flushWindowReport(std::string &report_out, size_t max_bytes) {
-    if (max_bytes < 32) {
+    if (max_bytes < 32 || max_bytes > 65536u) {
         return -1;
     }
 
-    std::ostringstream oss;
-    oss << std::fixed << std::setprecision(2);
-    oss << "window_keys=" << window_.size() << "\n";
+    char *out_buf = static_cast<char *>(std::calloc(1u, max_bytes));
+    if (out_buf == nullptr) {
+        return -1;
+    }
+
+    size_t pos = 0;
+    int hdr_len = std::snprintf(out_buf + pos, max_bytes - pos, "window_keys=%zu\n", window_.size());
+    if (hdr_len > 0 && static_cast<size_t>(hdr_len) < max_bytes - pos) {
+        pos += static_cast<size_t>(hdr_len);
+    }
 
     for (auto &kv : window_) {
         WindowStats &ws = kv.second;
-        if (ws.count == 0 || ws.samples.empty()) {
+        if (ws.count == 0 || ws.samples.empty() || pos + 1 >= max_bytes) {
             continue;
         }
         std::sort(ws.samples.begin(), ws.samples.end());
-        size_t p95_idx = (ws.samples.size() * 95) / 100;
+        size_t p95_idx = (ws.samples.size() * 95u) / 100u;
         if (p95_idx >= ws.samples.size()) {
-            p95_idx = ws.samples.size() - 1;
+            p95_idx = ws.samples.size() - 1u;
         }
         double mean = ws.sum / static_cast<double>(ws.count);
-        oss << kv.first << " count=" << ws.count << " mean=" << mean
-            << " min=" << ws.min_val << " p95=" << ws.samples[p95_idx]
-            << " max=" << ws.max_val << "\n";
+        int n = std::snprintf(
+            out_buf + pos, max_bytes - pos,
+            "%s count=%llu mean=%.2f min=%.2f p95=%.2f max=%.2f\n",
+            kv.first.c_str(),
+            static_cast<unsigned long long>(ws.count),
+            mean, ws.min_val, ws.samples[p95_idx], ws.max_val);
+        if (n <= 0 || static_cast<size_t>(n) >= max_bytes - pos) {
+            pos = max_bytes - 1u;
+            break;
+        }
+        pos += static_cast<size_t>(n);
     }
 
-    std::string rendered = oss.str();
-    if (rendered.size() > max_bytes) {
-        rendered.resize(max_bytes);
-    }
-    report_out = std::move(rendered);
+    report_out.assign(out_buf, pos);
+    std::free(out_buf);
     window_.clear();
     return 0;
 }
