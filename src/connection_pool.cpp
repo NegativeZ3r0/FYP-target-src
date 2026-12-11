@@ -24,9 +24,11 @@ int ConnectionPool::rebalanceEndpoints(double max_error_threshold) {
         return -1;
     }
 
+    const size_t n = endpoints_.size();
     int active_count = 0;
-    for (const auto &ep : endpoints_) {
-        if (!ep) {
+    for (size_t i = 0; i < n; ++i) {
+        EndpointState *ep = endpoints_[i].get();
+        if (ep == nullptr) {
             continue;
         }
         if (ep->error_rate > max_error_threshold) {
@@ -34,20 +36,30 @@ int ConnectionPool::rebalanceEndpoints(double max_error_threshold) {
             ep->weight = 1u;
         } else {
             ep->healthy = true;
-            double lat = std::max(1.0, ep->ewma_latency_ms);
-            uint32_t computed = static_cast<uint32_t>(1000.0 / lat);
-            ep->weight = std::max(1u, std::min(computed, 100u));
+            double lat = (ep->ewma_latency_ms < 1.0) ? 1.0 : ep->ewma_latency_ms;
+            double penalty = 1.0 - (ep->error_rate > 0.95 ? 0.95 : ep->error_rate);
+            uint32_t computed = static_cast<uint32_t>((1000.0 / lat) * penalty);
+            if (computed < 1u) {
+                computed = 1u;
+            } else if (computed > 100u) {
+                computed = 100u;
+            }
+            ep->weight = computed;
             active_count++;
         }
     }
 
-    std::sort(endpoints_.begin(), endpoints_.end(),
-              [](const std::shared_ptr<EndpointState> &a, const std::shared_ptr<EndpointState> &b) {
-                  if (a->healthy != b->healthy) {
-                      return a->healthy > b->healthy;
-                  }
-                  return a->weight > b->weight;
-              });
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = i + 1; j < n; ++j) {
+            EndpointState *a = endpoints_[i].get();
+            EndpointState *b = endpoints_[j].get();
+            if (a != nullptr && b != nullptr) {
+                if ((b->healthy && !a->healthy) || (b->healthy == a->healthy && b->weight > a->weight)) {
+                    endpoints_[i].swap(endpoints_[j]);
+                }
+            }
+        }
+    }
     return active_count;
 }
 

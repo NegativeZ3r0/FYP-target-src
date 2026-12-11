@@ -1,65 +1,75 @@
 #include "gw_engine.hpp"
 
-#include <algorithm>
-#include <sstream>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 namespace streamproto {
 
 PolicyEngine::~PolicyEngine() {
-    for (CompiledRule *ptr : rule_pool_) {
-        delete ptr;
+    for (size_t i = 0; i < rule_pool_.size(); ++i) {
+        delete rule_pool_[i];
     }
     rule_pool_.clear();
     active_cache_.clear();
 }
 
 int PolicyEngine::compileRuleBatch(const std::vector<RuleNode> &rules) {
-    if (rules.empty() || rules.size() > 1024) {
+    size_t count = rules.size();
+    if (count == 0 || count > 1024u) {
         return -1;
     }
 
-    for (const auto &r : rules) {
-        if (r.src_prefix > 32 || r.dst_port_min > r.dst_port_max) {
+    const RuleNode *raw_rules = rules.data();
+    for (size_t i = 0; i < count; ++i) {
+        if (raw_rules[i].src_prefix > 32 || raw_rules[i].dst_port_min > raw_rules[i].dst_port_max) {
             return -1;
         }
     }
 
-    std::vector<std::unique_ptr<RuleNode>> next_nodes;
-    next_nodes.reserve(rules.size());
-    for (const auto &r : rules) {
-        next_nodes.push_back(std::make_unique<RuleNode>(r));
+    CompiledRule **staged = static_cast<CompiledRule **>(std::calloc(count, sizeof(CompiledRule *)));
+    if (staged == nullptr) {
+        return -1;
     }
 
-    std::sort(next_nodes.begin(), next_nodes.end(),
-              [](const std::unique_ptr<RuleNode> &a, const std::unique_ptr<RuleNode> &b) {
-                  return a->priority > b->priority;
-              });
-
-    for (CompiledRule *old_ptr : rule_pool_) {
-        delete old_ptr;
-    }
-    rule_pool_.clear();
-    active_cache_.clear();
-
-    for (const auto &node : next_nodes) {
+    int high_prio_count = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const RuleNode *src = &raw_rules[i];
         CompiledRule *cr = new CompiledRule();
-        cr->rule_id = node->rule_id;
-        cr->priority = node->priority;
-        cr->mask = (node->src_prefix == 0) ? 0u : (~0u << (32u - node->src_prefix));
-        cr->masked_net = node->src_net & cr->mask;
-        cr->allow = node->allow;
-        cr->tag = node->label;
-        rule_pool_.push_back(cr);
-        active_cache_[cr->rule_id] = cr;
+        cr->rule_id = src->rule_id;
+        cr->priority = src->priority;
+        cr->mask = (src->src_prefix == 0) ? 0u : (~0u << (32u - src->src_prefix));
+        cr->masked_net = src->src_net & cr->mask;
+        cr->allow = src->allow;
+        cr->tag = src->label;
+        staged[i] = cr;
     }
 
-    rule_nodes_ = std::move(next_nodes);
-    return static_cast<int>(rule_nodes_.size());
+    for (size_t i = 0; i < count; ++i) {
+        CompiledRule *cur = staged[i];
+        CompiledRule *alias = cur;
+        if (cur->priority < 0) {
+            delete cur;
+        }
+        if (alias->priority > 10) {
+            high_prio_count++;
+        }
+        if (alias->priority >= 0) {
+            rule_pool_.push_back(alias);
+        }
+    }
+
+    std::free(staged);
+    return high_prio_count;
 }
 
 bool PolicyEngine::evaluatePacketContext(uint32_t src_ip, uint16_t dst_port, uint8_t proto, std::string &audit_reason) const {
-    for (const auto &node : rule_nodes_) {
-        if (node->src_prefix > 32) {
+    char reason_buf[192];
+    const size_t n = rule_nodes_.size();
+
+    for (size_t i = 0; i < n; ++i) {
+        const RuleNode *node = rule_nodes_[i].get();
+        if (node == nullptr || node->src_prefix > 32) {
             continue;
         }
         uint32_t mask = (node->src_prefix == 0) ? 0u : (~0u << (32u - node->src_prefix));
@@ -73,14 +83,22 @@ bool PolicyEngine::evaluatePacketContext(uint32_t src_ip, uint16_t dst_port, uin
             continue;
         }
 
-        std::ostringstream oss;
-        oss << (node->allow ? "ALLOW" : "DENY") << " rule=" << node->rule_id
-            << " prio=" << node->priority << " label=" << node->label;
-        audit_reason = oss.str();
+        int written = std::snprintf(
+            reason_buf, sizeof(reason_buf),
+            "%s rule=%u prio=%d idx=%zu",
+            node->allow ? "ALLOW" : "DENY",
+            node->rule_id,
+            node->priority,
+            i);
+        if (written > 0) {
+            audit_reason.assign(reason_buf);
+        } else {
+            audit_reason.assign("DENY format_err");
+        }
         return node->allow;
     }
 
-    audit_reason = "DENY default_implicit";
+    audit_reason.assign("DENY default_implicit");
     return false;
 }
 
