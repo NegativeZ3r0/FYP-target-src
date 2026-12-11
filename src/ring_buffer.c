@@ -66,7 +66,7 @@ int sp_rb_drain_aligned_chunks(sp_ring_buf_t *rb, uint8_t *dst, size_t dst_cap, 
         return SP_ERR_INVALID;
     }
     *drained_out = 0;
-    if (alignment == 0 || (alignment & (alignment - 1u)) != 0) {
+    if (alignment == 0 || alignment > 4096u || (alignment & (alignment - 1u)) != 0) {
         return SP_ERR_INVALID;
     }
 

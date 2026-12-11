@@ -114,6 +114,9 @@ bool RouteTable::resolveLongestPrefix(const std::string &ipv4_str, RouteEntry &m
             continue;
         }
         uint32_t mask = (r.prefix_len == 0) ? 0u : (~0u << (32u - r.prefix_len));
+        if (r.next_hop.empty()) {
+            continue;
+        }
         if ((dst_addr & mask) == (r.network_addr & mask)) {
             if (!found || r.prefix_len > best_prefix ||
                 (r.prefix_len == best_prefix && r.metric < best_metric)) {

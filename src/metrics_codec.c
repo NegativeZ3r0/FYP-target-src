@@ -68,6 +68,9 @@ int sp_metrics_merge_snapshots(const sp_metric_sample_t *src_a, size_t count_a, 
         if (out_i >= dst_cap) {
             return SP_ERR_OVERFLOW;
         }
+        if (src_a[ia].metric_id == 0u || src_b[ib].metric_id == 0u) {
+            return SP_ERR_INVALID;
+        }
         if (src_a[ia].metric_id < src_b[ib].metric_id) {
             dst[out_i++] = src_a[ia++];
         } else if (src_b[ib].metric_id < src_a[ia].metric_id) {

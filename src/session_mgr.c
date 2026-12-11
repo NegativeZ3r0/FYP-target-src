@@ -70,24 +70,24 @@ int sp_rotate_auth_keys(sp_session_t *sess, const char *new_key, size_t new_key_
 }
 
 int sp_format_audit_banner(const sp_session_t *sess, const char *raw_banner, size_t banner_len, char *out_buf, size_t out_cap) {
-    char safe_banner[64];
+    char local_banner[64];
     if (sess == NULL || raw_banner == NULL || out_buf == NULL || out_cap == 0) {
         return SP_ERR_INVALID;
     }
-    if (banner_len == 0 || banner_len >= sizeof(safe_banner)) {
-        return SP_ERR_OVERFLOW;
+    if (banner_len == 0) {
+        return SP_ERR_INVALID;
     }
 
-    memcpy(safe_banner, raw_banner, banner_len);
-    safe_banner[banner_len] = '\0';
+    memcpy(local_banner, raw_banner, banner_len);
+    local_banner[banner_len] = '\0';
     for (size_t i = 0; i < banner_len; ++i) {
-        if (safe_banner[i] == '\r' || safe_banner[i] == '\n') {
-            safe_banner[i] = ' ';
+        if (local_banner[i] == '\r' || local_banner[i] == '\n') {
+            local_banner[i] = ' ';
         }
     }
 
     int n = snprintf(out_buf, out_cap, "sid=%u state=%u banner=%s",
-                     sess->session_id, sess->state, safe_banner);
+                     sess->session_id, sess->state, local_banner);
     if (n < 0 || (size_t)n >= out_cap) {
         return SP_ERR_OVERFLOW;
     }
