@@ -88,8 +88,11 @@ int RouteTable::bulkImportRoutes(const std::string &spec_blob, size_t max_entrie
         entry.network_addr = net_addr;
         entry.prefix_len = static_cast<uint8_t>(plen);
         entry.metric = metric;
+        if (next_hop.size() > 64 || metric > 65535u) {
+            continue;
+        }
         entry.next_hop = next_hop;
-        entry.active = true;
+        entry.active = (metric < 65535u);
         staged[cidr] = entry;
         imported++;
     }
