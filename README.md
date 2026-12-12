@@ -1,4 +1,4 @@
-# streamproto-gw (C/C++ SAST Benchmark Target Repository)
+# FYP-target-src (C/C++ SAST Benchmark Target Repository)
 
 This repository contains a hybrid C and C++ network telemetry gateway codebase structured for diff-scoped Agentic SAST evaluation across pull requests.
 
