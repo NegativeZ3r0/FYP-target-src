@@ -56,6 +56,7 @@ jobs:
             -v "${{ github.workspace }}/.agentic-sast-out:/out"
             -e GITHUB_TOKEN
             -e GITHUB_API_URL
+            -e GEMINI_API_KEY
             -e PR_NUMBER
             -e GITHUB_REPOSITORY
             -e BASE_SHA
