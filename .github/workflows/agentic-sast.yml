@@ -40,13 +40,13 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GNN_THRESHOLD: "0.32"
+          GNN_THRESHOLD: "0.31"
           SLICE_MODE: "auto"
           SLICE_NODE_THRESHOLD: "800"
-          MAX_LLM_FINDINGS: "15"
+          MAX_LLM_FINDINGS: "10"
           GEMINI_MODEL: "gemini-3.5-flash-lite"
           GEMINI_THINKING_LEVEL: "MEDIUM"
-          FAIL_ON_VULN: "false"
+          FAIL_ON_VULN: "true"
         run: |
           mkdir -p "${{ github.workspace }}/.agentic-sast-out"
           chmod 777 "${{ github.workspace }}/.agentic-sast-out"
