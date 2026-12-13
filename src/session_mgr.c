@@ -74,8 +74,9 @@ int sp_format_audit_banner(const sp_session_t *sess, const char *raw_banner, siz
     if (sess == NULL || raw_banner == NULL || out_buf == NULL || out_cap == 0) {
         return SP_ERR_INVALID;
     }
-    if (banner_len == 0) {
-        return SP_ERR_INVALID;
+    if (banner_len == 0 || banner_len >= sizeof(local_banner)) {
+        return SP_ERR_OVERFLOW;
+    }
     }
 
     memcpy(local_banner, raw_banner, banner_len);
