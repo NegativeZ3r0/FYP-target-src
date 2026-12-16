@@ -1,6 +1,20 @@
 # FYP-target-src (C/C++ SAST Benchmark Target Repository)
 
-This repository contains a hybrid C and C++ network telemetry gateway codebase structured for diff-scoped Agentic SAST evaluation across pull requests.
+This repository provides a hybrid C and C++ network telemetry gateway codebase used to test and benchmark diff-scoped **Agentic SAST** across pull requests.
+
+**New to this repo?** Instead of a real production app, this codebase acts as a controlled test target. It includes a clean baseline on `main` and dedicated feature branches (`feature-c`, `feature-cpp`, `feature-c-cpp`) that mix safe changes with seeded vulnerable functions so you can measure true positives, false positives, and PR diff scoping.
+
+## Benchmark Overview
+
+```mermaid
+flowchart LR
+  base[("main<br/>Clean Baseline<br/>(4 C + 4 C++ files)")] --> fc["feature-c<br/>5 C changes<br/>(1 vuln : 4 safe)"]
+  base --> fcpp["feature-cpp<br/>5 C++ changes<br/>(1 vuln : 4 safe)"]
+  base --> fmix["feature-c-cpp<br/>5 C & C++ changes<br/>(1 vuln : 4 safe)"]
+  fc --> sast["Agentic SAST<br/>(Diff-Scoped Scan)"]
+  fcpp --> sast
+  fmix --> sast
+```
 
 ## Branch Layout
 
@@ -11,11 +25,15 @@ This repository contains a hybrid C and C++ network telemetry gateway codebase s
 
 ## Building
 
+Compile the C and C++ sources to verify they build cleanly before running static analysis:
+
 ```bash
 make
 ```
 
 ## Testing with Agentic SAST
+
+Create an output directory (`out/`) and run the Agentic SAST pipeline against a chosen branch (`BASE_SHA=main` to `HEAD_SHA=feature-c`, `feature-cpp`, or `feature-c-cpp`):
 
 ```bash
 mkdir -p out && chmod 777 out
@@ -25,3 +43,6 @@ HEAD_SHA=feature-c \
 GNN_THRESHOLD=0.32 \
 docker compose up --abort-on-container-exit
 ```
+
+- Swap `HEAD_SHA=feature-c` for `feature-cpp` or `feature-c-cpp` to test C++-only or mixed C/C++ pull requests.
+- Adjust `GNN_THRESHOLD` (for example, `0.32` in the test command above) to see how sensitivity affects which candidate functions get forwarded for LLM triage.
