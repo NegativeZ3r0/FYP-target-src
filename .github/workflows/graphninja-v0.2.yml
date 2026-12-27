@@ -1,0 +1,47 @@
+name: GraphNinja v0.2 (FastVulnGNN)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "**/*.c"
+      - "**/*.cc"
+      - "**/*.cpp"
+      - "**/*.cxx"
+      - "**/*.h"
+      - "**/*.hh"
+      - "**/*.hpp"
+      - "**/*.hxx"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  graphninja-v02:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch with full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Run GraphNinja v0.2 SAST
+        id: graphninja
+        uses: negativez3r0/GraphNinja@v0.2
+        with:
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          gemini-model: "gemini-4-hydrogen"
+          joern-java-opts: "-Xmx4g"
+          max-agent-turns: "12"
+          fail-on-severity: "high"
+
+      - name: Upload GraphNinja v0.2 Report Artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: graphninja-v0.2-sast-report
+          path: |
+            .graphninja/graphninja-report.json
+            .graphninja/graphninja-report.md
