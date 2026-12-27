@@ -19,7 +19,7 @@ int sp_metrics_encode_histogram(uint32_t metric_id, const uint64_t *buckets, siz
         return SP_ERR_INVALID;
     }
     *written_out = 0;
-    if (bucket_count == 0 || bucket_count > SP_MAX_METRIC_BUCKETS) {
+    if (metric_id == 0u || bucket_count == 0 || bucket_count > SP_MAX_METRIC_BUCKETS) {
         return SP_ERR_INVALID;
     }
     if (bucket_count > (SIZE_MAX - 12u) / 8u) {
@@ -35,10 +35,13 @@ int sp_metrics_encode_histogram(uint32_t metric_id, const uint64_t *buckets, siz
     write_be32(out_buf + 4, (uint32_t)bucket_count);
 
     size_t pos = 8u;
+    uint64_t total_samples = 0u;
     for (size_t i = 0; i < bucket_count; ++i) {
+        total_samples = (UINT64_MAX - total_samples < buckets[i]) ? UINT64_MAX : (total_samples + buckets[i]);
         write_be64(out_buf + pos, buckets[i]);
         pos += 8u;
     }
+    (void)total_samples;
 
     uint32_t csum = sp_compute_fnv1a(out_buf, pos);
     write_be32(out_buf + pos, csum);
