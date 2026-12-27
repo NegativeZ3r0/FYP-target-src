@@ -34,6 +34,10 @@ int sp_rb_compact_and_reserve(sp_ring_buf_t *rb, size_t min_free_bytes) {
     }
 
     size_t needed_cap = rb->used + min_free_bytes;
+    size_t doubled_cap = (rb->capacity <= (SP_MAX_FRAME_BYTES * 8u) / 2u) ? (rb->capacity * 2u) : needed_cap;
+    if (doubled_cap > needed_cap) {
+        needed_cap = doubled_cap;
+    }
     if (needed_cap > SP_MAX_FRAME_BYTES * 8u) {
         return SP_ERR_OVERFLOW;
     }

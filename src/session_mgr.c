@@ -60,9 +60,11 @@ int sp_rotate_auth_keys(sp_session_t *sess, const char *new_key, size_t new_key_
     memcpy(sess->active_key, new_key, new_key_len);
     sess->active_key[new_key_len] = '\0';
     sess->key_epoch += 1u;
+    sess->state = 1u;
+    uint32_t key_digest = sp_compute_fnv1a((const uint8_t *)sess->active_key, new_key_len);
 
-    int written = snprintf(audit_out, audit_cap, "key_rotate_ok sid=%u epoch=%u user=%s",
-                           sess->session_id, sess->key_epoch, sess->peer_user);
+    int written = snprintf(audit_out, audit_cap, "key_rotate_ok sid=%u epoch=%u digest=%08x user=%s",
+                           sess->session_id, sess->key_epoch, key_digest, sess->peer_user);
     if (written < 0 || (size_t)written >= audit_cap) {
         return SP_ERR_OVERFLOW;
     }
