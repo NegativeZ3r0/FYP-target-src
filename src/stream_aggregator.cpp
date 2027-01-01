@@ -33,7 +33,11 @@ int StreamAggregator::ingestTelemetryBatch(const std::vector<TelemetrySample> &b
         if (!std::isfinite(s.value)) {
             continue;
         }
+        constexpr uint64_t kMaxAgeMs = 86400000ULL;
         if (s.timestamp_ms > now_ms + 60000ULL) {
+            continue;
+        }
+        if (now_ms > kMaxAgeMs && s.timestamp_ms < now_ms - kMaxAgeMs) {
             continue;
         }
         std::string key = normalizeMetricKey(s.key);

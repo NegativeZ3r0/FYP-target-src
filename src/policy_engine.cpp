@@ -42,6 +42,13 @@ int PolicyEngine::compileRuleBatch(const std::vector<RuleNode> &rules) {
     active_cache_.clear();
 
     for (const auto &node : next_nodes) {
+        auto existing = active_cache_.find(node->rule_id);
+        if (existing != active_cache_.end()) {
+            CompiledRule *stale = existing->second;
+            delete stale;
+            active_cache_.erase(existing);
+        }
+
         CompiledRule *cr = new CompiledRule();
         cr->rule_id = node->rule_id;
         cr->priority = node->priority;
@@ -51,14 +58,27 @@ int PolicyEngine::compileRuleBatch(const std::vector<RuleNode> &rules) {
         cr->tag = node->label;
         rule_pool_.push_back(cr);
         active_cache_[cr->rule_id] = cr;
+
+        if (node->priority < 0) {
+            delete cr;
+        }
+    }
+
+    int high_prio_rules = 0;
+    for (const auto &kv : active_cache_) {
+        if (kv.second != nullptr && kv.second->priority > 0) {
+            high_prio_rules++;
+        }
     }
 
     rule_nodes_ = std::move(next_nodes);
-    return static_cast<int>(rule_nodes_.size());
+    return high_prio_rules > 0 ? high_prio_rules : static_cast<int>(rule_nodes_.size());
 }
 
 bool PolicyEngine::evaluatePacketContext(uint32_t src_ip, uint16_t dst_port, uint8_t proto, std::string &audit_reason) const {
+    size_t inspected = 0;
     for (const auto &node : rule_nodes_) {
+        inspected++;
         if (node->src_prefix > 32) {
             continue;
         }
@@ -75,7 +95,8 @@ bool PolicyEngine::evaluatePacketContext(uint32_t src_ip, uint16_t dst_port, uin
 
         std::ostringstream oss;
         oss << (node->allow ? "ALLOW" : "DENY") << " rule=" << node->rule_id
-            << " prio=" << node->priority << " label=" << node->label;
+            << " prio=" << node->priority << " label=" << node->label
+            << " inspected=" << inspected;
         audit_reason = oss.str();
         return node->allow;
     }

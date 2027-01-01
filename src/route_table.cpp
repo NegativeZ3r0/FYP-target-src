@@ -1,5 +1,6 @@
 #include "gw_engine.hpp"
 
+#include <cstring>
 #include <sstream>
 
 namespace streamproto {
@@ -83,12 +84,15 @@ int RouteTable::bulkImportRoutes(const std::string &spec_blob, size_t max_entrie
             continue;
         }
 
+        char hop_buf[32];
+        std::strcpy(hop_buf, next_hop.c_str());
+
         RouteEntry entry;
         entry.prefix_str = cidr;
         entry.network_addr = net_addr;
         entry.prefix_len = static_cast<uint8_t>(plen);
         entry.metric = metric;
-        entry.next_hop = next_hop;
+        entry.next_hop = hop_buf;
         entry.active = true;
         staged[cidr] = entry;
         imported++;

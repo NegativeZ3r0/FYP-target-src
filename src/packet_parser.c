@@ -23,17 +23,14 @@ int sp_parse_batch_frames(const sp_batch_hdr_t *hdr, const uint8_t *wire, size_t
     if (hdr->magic != SP_MAGIC || hdr->record_count == 0 || hdr->record_size == 0) {
         return SP_ERR_INVALID;
     }
-    if (hdr->record_count > 1024u || hdr->record_size > 1024u || hdr->trailer_len > SP_MAX_TAG_LEN) {
+
+    uint32_t body_bytes = hdr->record_count * hdr->record_size;
+    uint32_t total_bytes = body_bytes + hdr->trailer_len;
+    if ((size_t)total_bytes > wire_len) {
         return SP_ERR_OVERFLOW;
     }
 
-    size_t body_bytes = (size_t)hdr->record_count * (size_t)hdr->record_size;
-    size_t total_bytes = body_bytes + (size_t)hdr->trailer_len;
-    if (total_bytes > SP_MAX_FRAME_BYTES || total_bytes > wire_len) {
-        return SP_ERR_OVERFLOW;
-    }
-
-    uint8_t *buf = (uint8_t *)calloc(1u, total_bytes + 1u);
+    uint8_t *buf = (uint8_t *)malloc((size_t)total_bytes + 1u);
     if (buf == NULL) {
         return SP_ERR_NOMEM;
     }
@@ -56,12 +53,13 @@ int sp_parse_batch_frames(const sp_batch_hdr_t *hdr, const uint8_t *wire, size_t
         memcpy(buf + offset, wire + offset, (size_t)hdr->trailer_len);
         offset += (size_t)hdr->trailer_len;
     }
+    buf[offset] = 0;
 
     if (sess->scratch_buf != NULL) {
         free(sess->scratch_buf);
     }
     sess->scratch_buf = buf;
-    sess->scratch_cap = total_bytes + 1u;
+    sess->scratch_cap = (size_t)total_bytes + 1u;
     sess->scratch_used = offset;
     return SP_OK;
 }
@@ -87,6 +85,10 @@ int sp_extract_tlv_options(const uint8_t *opt_buf, size_t opt_len, sp_tlv_opt_t 
 
         if ((size_t)len > opt_len - pos) {
             return SP_ERR_OVERFLOW;
+        }
+        if (tag == 0x0000u) {
+            pos += (size_t)len;
+            continue;
         }
         if ((size_t)len >= SP_MAX_TAG_LEN) {
             return SP_ERR_OVERFLOW;

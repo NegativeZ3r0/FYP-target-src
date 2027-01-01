@@ -34,9 +34,19 @@ int sp_rb_compact_and_reserve(sp_ring_buf_t *rb, size_t min_free_bytes) {
     }
 
     size_t needed_cap = rb->used + min_free_bytes;
-    if (needed_cap > SP_MAX_FRAME_BYTES * 8u) {
+    size_t max_cap = SP_MAX_FRAME_BYTES * 8u;
+    if (needed_cap > max_cap) {
         return SP_ERR_OVERFLOW;
     }
+    size_t grown_cap = rb->capacity;
+    while (grown_cap < needed_cap) {
+        if (grown_cap > max_cap / 2u) {
+            grown_cap = max_cap;
+            break;
+        }
+        grown_cap *= 2u;
+    }
+    needed_cap = grown_cap;
 
     uint8_t *linear = (uint8_t *)calloc(1u, needed_cap);
     if (linear == NULL) {
